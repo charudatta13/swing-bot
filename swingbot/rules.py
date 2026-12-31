@@ -94,6 +94,8 @@ def signals(ind: dict, funds: dict[str, dict] | None = None) -> dict[str, pd.Dat
                 if r["surprise"] > 0 and ret > 0.04 and c[t].iloc[i] > s200[t].iloc[i]:
                     pead.at[d, t] = True
     out["pead"] = pead & liquid
+    moving = ind["atr"] / c >= config.MIN_ATR_PCT  # not pinned (e.g. to a takeover price)
+    out = {k: v & moving for k, v in out.items()}
     if "SPY" in c.columns:
         for k in out:
             out[k]["SPY"] = False

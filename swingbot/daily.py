@@ -29,7 +29,7 @@ def rule_status(bt: dict, paper: pd.DataFrame) -> dict:
     out = {}
     for name in RULES:
         s = bt[name]["stats"]
-        p = paper[(paper.rule == name) & ~paper.exit_reason.isin(["open", "pending entry"])] \
+        p = paper[(paper.rule == name) & ~paper.exit_reason.isin(["open", "pending entry", B.NOT_FILLED])] \
             if len(paper) else paper
         recent = p.tail(30)
         ps = B.stats(recent) if len(recent) else dict(trades=0)
@@ -160,16 +160,17 @@ def _simulate_ledger(ind, ledger: pd.DataFrame) -> pd.DataFrame:
     idx = ind["C"].index
     for _, r in ledger.iterrows():
         d = pd.Timestamp(r.signal_date)
+        blank = dict(ticker=r.ticker, rule=r.rule, signal_date=d, entry=np.nan, ret=np.nan, days=0)
         if d not in idx or r.ticker not in ind["C"].columns:
+            if d <= idx[-1]:
+                rows.append(dict(blank, exit_reason=B.NOT_FILLED))
             continue
         i = idx.get_loc(d)
         if i + 1 >= len(idx):
-            rows.append(dict(ticker=r.ticker, rule=r.rule, signal_date=d, exit_reason="pending entry",
-                             entry=np.nan, ret=np.nan, days=0))
+            rows.append(dict(blank, exit_reason="pending entry"))
             continue
         s = B.simulate_trade(ind, r.ticker, i, RULES[r.rule])
-        if s:
-            rows.append(s)
+        rows.append(s if s else dict(blank, exit_reason=B.NOT_FILLED))
     return pd.DataFrame(rows)
 
 

@@ -16,6 +16,7 @@ import pandas as pd
 
 from . import config
 from . import data as D
+from .backtest import NOT_FILLED
 
 LEDGER = D.DATA / "hero_signals.csv"
 STATE = D.DATA / "hero_state.json"
@@ -82,10 +83,13 @@ def _simulate_ledger(C, O, H, L, ledger: pd.DataFrame) -> pd.DataFrame:
     for r in ledger.itertuples():
         d = pd.Timestamp(r.signal_date)
         if d not in C.index or r.ticker not in C.columns:
+            if d <= C.index[-1]:
+                rows.append(dict(ticker=r.ticker, signal_date=d, why=NOT_FILLED))
             continue
         s = simulate(C, O, H, L, r.ticker, d)
         if s is None:
-            rows.append(dict(ticker=r.ticker, signal_date=d, why="pending entry"))
+            last_bar = C.index.get_loc(d) + 1 >= len(C)
+            rows.append(dict(ticker=r.ticker, signal_date=d, why="pending entry" if last_bar else NOT_FILLED))
             continue
         s.update(ticker=r.ticker, signal_date=d, entry_date=C.index[s["entry_i"]],
                  exit_date=C.index[s["exit_i"]], last=C[r.ticker].iloc[s["exit_i"]],
