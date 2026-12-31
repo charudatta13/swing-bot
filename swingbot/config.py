@@ -22,3 +22,9 @@ USE_MARKET_FILTER = True       # only go long when SPY is above its 200-day aver
 # Oversold bounce: the stock must also be down at least this much over the last 5 days.
 # Backtest (Nov 2026): shallower dips lost money after costs in both 2021-24 and 2024-26.
 MEANREV_MIN_DROP_5D = 0.05
+
+# All rules: skip a stock whose average daily range (14-day ATR) is under this share of its price.
+# Such a stock is usually pinned to a takeover price (TECH, Dec 1 2026: ATR ~0.2%, flagged as a
+# "breakout" on its index-removal day, then stopped trading). The backtest, built on today's index
+# members, has almost none of these: 1 signal of 9,102 since 2021, so results are unchanged.
+MIN_ATR_PCT = 0.01

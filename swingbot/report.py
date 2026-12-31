@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from . import backtest as B
 from . import config
 from . import data as D
 from .rules import RULES
@@ -28,6 +29,15 @@ def table(headers, rows, cls=""):
     th = "".join(f"<th>{h}</th>" for h in headers)
     tr = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
     return f"<div class=tw><table class='{cls}'><thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table></div>"
+
+
+def _not_filled(nf: pd.DataFrame) -> str:
+    """Logged trades that could never be bought; kept visible so the record is complete."""
+    if not len(nf):
+        return ""
+    items = ", ".join(f"{E(r.ticker)} (signal {pd.Timestamp(r.signal_date).date()})" for r in nf.itertuples())
+    return (f"<p class=mut>Not filled, no price after the signal (usually the stock stopped trading, "
+            f"e.g. after a takeover); left out of all statistics: {items}.</p>")
 
 
 def hero_section(hero: dict) -> str:
@@ -61,7 +71,8 @@ def hero_section(hero: dict) -> str:
         txt += "<h3>Open hero paper trades</h3>" + (table(["Stock", "Picked", "Entry", "Best close",
                                                           "Exit if close below", "Last", "P&amp;L", "Held"], rows)
                                                     if rows else "<p class=mut>None open.</p>")
-        cl = tr[~tr.why.isin(["open", "pending entry"])]
+        txt += _not_filled(tr[tr.why == B.NOT_FILLED])
+        cl = tr[~tr.why.isin(["open", "pending entry", B.NOT_FILLED])]
         cl = cl.sort_values("exit_date", ascending=False) if len(cl) else cl
         rows = [[f"<b>{E(r.ticker)}</b>", str(r.entry_date.date()), str(r.exit_date.date()), money(r.entry),
                  money(r.exit), pct(r.ret), E(r.why)] for r in cl.itertuples()]
@@ -150,7 +161,8 @@ def write(market, setups, paper, status, bt, qdf, sectors, notes, hero=None) -> 
     if len(paper):
         paper = paper.reindex(columns=sorted(set(paper.columns) | {"exit_date", "entry_date", "exit", "stop", "target", "last"}))
         op =paper[paper.exit_reason.isin(["open", "pending entry"])]
-        cl = paper[~paper.exit_reason.isin(["open", "pending entry"])].sort_values("exit_date", ascending=False)
+        nf = paper[paper.exit_reason == B.NOT_FILLED]
+        cl = paper[~paper.exit_reason.isin(["open", "pending entry", B.NOT_FILLED])].sort_values("exit_date", ascending=False)
         rows = [[f"<b>{E(r.ticker)}</b>", E(RULES[r.rule].label), str(pd.Timestamp(r.signal_date).date()),
                  money(r.entry), money(r.stop), money(r.target), money(r.last),
                  pct(r.ret), E(r.exit_reason)] for r in op.itertuples()]
@@ -161,6 +173,7 @@ def write(market, setups, paper, status, bt, qdf, sectors, notes, hero=None) -> 
                 for r in cl.head(30).itertuples()]
         ptxt += "<h3>Closed</h3>" + (table(["Stock", "Rule", "In", "Out", "Entry", "Exit", "Return", "Why"], rows)
                                      if rows else "<p class=mut>No closed paper trades yet.</p>")
+        ptxt += _not_filled(nf)
     else:
         ptxt = "<p class=mut>The paper ledger starts today. Trades open at the next session's open price.</p>"
     parts.append(f"<section><h2>Paper trades (forward test)</h2>{ptxt}</section>")

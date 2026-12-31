@@ -5,6 +5,10 @@ import pandas as pd
 from . import config
 from .rules import RULES, Rule
 
+# A logged paper trade that could not be bought: no price after the signal (e.g. the stock stopped
+# trading after a takeover). Shown in the report, left out of all statistics.
+NOT_FILLED = "not filled: no price after signal"
+
 
 def simulate_trade(ind: dict, t: str, sig_i: int, rule: Rule) -> dict | None:
     """Signal on bar sig_i (close). Enter at open of sig_i+1. Walk forward until an exit.
